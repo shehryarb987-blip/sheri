@@ -1,81 +1,80 @@
-export interface ChapterMeta {
-  numeral: string;
+export interface TitledText {
   title: string;
+  body: string;
 }
 
-export interface ExperienceContent {
-  recipient: string;
+export interface StoryContent {
+  /** The two people this was made by and for. */
+  from: string;
+  to: string;
+  monogram: string;
+
   meta: { title: string; description: string };
-  loading: { monogram: string; caption: string };
-  chapters: ChapterMeta[];
-  firstImpression: {
-    name: string;
-    lineOne: string;
-    lineTwo: string;
-    button: string;
-  };
-  secretLetter: {
-    hint: string;
-    sealLetter: string;
-    greeting: string;
-    paragraphs: string[];
-    button: string;
-  };
-  universe: { messages: string[]; button: string; tapHint: string };
-  feelings: { scenes: string[]; button: string };
-  moment: { countdown: string[]; line: string };
-  proposal: {
-    name: string;
+
+  opening: {
+    eyebrow: string;
     line: string;
-    question: string;
-    yes: string;
-    no: string;
-    notYet: {
-      title: string;
-      body: string;
-      askAgain: string;
-      readLetter: string;
-    };
-  };
-  celebration: {
-    title: string;
-    lineOne: string;
-    lineTwo: string;
-    replay: string;
     button: string;
+    note: string;
   };
-  loveLetter: {
+
+  hero: {
+    greetings: { morning: string; afternoon: string; evening: string };
+    line: string;
+    signature: string;
+    scrollCue: string;
+  };
+
+  before: { label: string; lines: string[] };
+
+  name: {
+    label: string;
+    /** The name written in its original script. Leave empty ("") to hide it. */
+    script: string;
+    heading: string;
+    paragraphs: string[];
+  };
+
+  facets: { label: string; heading: string; items: TitledText[] };
+
+  promises: {
+    label: string;
+    heading: string;
+    intro: string;
+    hint: string;
+    items: TitledText[];
+    /** Appears only after every promise has been opened. */
+    afterAll: string;
+  };
+
+  dawn: { line: string };
+
+  seasons: { label: string; heading: string; items: TitledText[] };
+
+  vow: {
+    label: string;
+    headline: string;
+    lines: string[];
+    pillars: string[];
+    statement: string;
+  };
+
+  letter: {
+    label: string;
     greeting: string;
     paragraphs: string[];
     signOff: string;
-    sealLetter: string;
-    button: string;
+    signature: string;
   };
-  keepsake: {
-    title: string;
-    recipient: string;
-    subtitle: string;
-    finalLines: string[];
-    madeFor: string;
-    restart: string;
+
+  closing: {
+    names: [string, string];
+    line: string;
+    secretHint: string;
+    secret: string;
+    again: string;
+    footer: string;
   };
-  audio: {
-    mute: string;
-    unmute: string;
-    volume: string;
-  };
+
+  sound: { play: string; pause: string; volume: string };
 }
-
-export const CHAPTER = {
-  FIRST_IMPRESSION: 0,
-  SECRET_LETTER: 1,
-  UNIVERSE: 2,
-  FEELINGS: 3,
-  MOMENT: 4,
-  PROPOSAL: 5,
-  CELEBRATION: 6,
-  LOVE_LETTER: 7,
-  KEEPSAKE: 8,
-} as const;
-
-export const CHAPTER_COUNT = 9;

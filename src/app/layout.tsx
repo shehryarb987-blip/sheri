@@ -1,27 +1,42 @@
 import type { Metadata, Viewport } from "next";
-import { Cormorant_Garamond, Jost, Parisienne } from "next/font/google";
+import { Amiri, Bodoni_Moda, EB_Garamond, Manrope, Mrs_Saint_Delafield } from "next/font/google";
 import { content } from "@/config/content";
 import "./globals.css";
 
-const cormorant = Cormorant_Garamond({
-  variable: "--font-cormorant",
+const bodoni = Bodoni_Moda({
+  variable: "--font-bodoni",
   subsets: ["latin"],
-  weight: ["300", "400", "500", "600"],
   style: ["normal", "italic"],
   display: "swap",
 });
 
-const jost = Jost({
-  variable: "--font-jost",
+const garamond = EB_Garamond({
+  variable: "--font-garamond",
   subsets: ["latin"],
-  weight: ["300", "400", "500"],
+  style: ["normal", "italic"],
   display: "swap",
 });
 
-const parisienne = Parisienne({
-  variable: "--font-parisienne",
+const manrope = Manrope({
+  variable: "--font-manrope",
+  subsets: ["latin"],
+  display: "swap",
+});
+
+const signature = Mrs_Saint_Delafield({
+  variable: "--font-signature",
   subsets: ["latin"],
   weight: "400",
+  display: "swap",
+});
+
+// Amiri's cursive cut: a real calligrapher's Arabic face, with correct joining and the
+// long sweeping strokes wanted for Hina's name in the mandala.
+const calligraphy = Amiri({
+  variable: "--font-calligraphy",
+  subsets: ["arabic"],
+  weight: "700",
+  style: "italic",
   display: "swap",
 });
 
@@ -46,16 +61,16 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#080608",
+  themeColor: "#07050f",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html
       lang="en"
-      className={`${cormorant.variable} ${jost.variable} ${parisienne.variable} h-full antialiased`}
+      className={`${bodoni.variable} ${garamond.variable} ${manrope.variable} ${signature.variable} ${calligraphy.variable} locked`}
     >
-      <body className="h-full">{children}</body>
+      <body>{children}</body>
     </html>
   );
 }

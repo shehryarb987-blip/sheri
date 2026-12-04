@@ -1,303 +1,401 @@
 @import "tailwindcss";
 
+/*
+ * NIGHT TO MORNING
+ * Ink and aubergine for the night, orchid and coral for the sunrise,
+ * pearl for the morning. Change the palette here.
+ */
 @theme inline {
-  --color-wine: #35000f;
-  --color-wine-deep: #1c0008;
-  --color-midnight: #080608;
-  --color-gold: #d4af72;
-  --color-gold-light: #f3ddae;
-  --color-gold-dark: #a8854c;
-  --color-ivory: #f7f0e6;
-  --color-rose: #8b1538;
+  --color-ink: #07050f;
+  --color-aubergine: #2a0f3d;
+  --color-orchid: #b9a0f5;
+  --color-blush: #f3c7b5;
+  --color-coral: #ee927a;
+  --color-copper: #a8472c;
+  --color-pearl: #fbf3ea;
 
-  --font-serif: var(--font-cormorant), "Cormorant Garamond", Georgia, serif;
-  --font-sans: var(--font-jost), ui-sans-serif, system-ui, sans-serif;
-  --font-script: var(--font-parisienne), "Snell Roundhand", "Apple Chancery", cursive;
+  --font-display: var(--font-bodoni), "Bodoni 72", Didot, Georgia, serif;
+  --font-text: var(--font-garamond), "Iowan Old Style", Georgia, serif;
+  --font-sans: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
+  --font-hand: var(--font-signature), "Snell Roundhand", cursive;
 }
 
 :root {
-  --noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.55'/%3E%3C/svg%3E");
-  --paper-noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.035 .9' numOctaves='4' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .42 0 0 0 0 .3 0 0 0 0 .18 0 0 0 .16 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23p)'/%3E%3C/svg%3E");
+  /* Colour of the fixed interface (wordmark, sound). Flips when morning arrives. */
+  --ui: #fbf3ea;
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.5'/%3E%3C/svg%3E");
 }
 
-html,
-body {
-  height: 100%;
-  overflow: hidden;
-  background: #080608;
-  color: #f7f0e6;
-  overscroll-behavior: none;
-  -webkit-tap-highlight-color: transparent;
+html {
+  background: #07050f;
   -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+  scroll-behavior: smooth;
+  overflow-x: hidden;
+}
+
+html.dawn {
+  --ui: #2a0f3d;
+}
+
+/* While the opening is still closed, the story underneath cannot be scrolled. */
+html.locked,
+html.locked body {
+  overflow: hidden;
 }
 
 body {
+  min-height: 100%;
+  overflow-x: hidden;
   font-family: var(--font-sans);
-  font-weight: 300;
+  font-weight: 400;
+  color: #fbf3ea;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 ::selection {
-  background: rgba(212, 175, 114, 0.35);
-  color: #fff;
+  background: rgba(238, 146, 122, 0.4);
 }
 
-/* Desktop-only bespoke cursor (enabled from CustomCursor.tsx). */
-html.has-custom-cursor,
-html.has-custom-cursor * {
+html.has-cursor,
+html.has-cursor * {
   cursor: none !important;
 }
 
-/* ---------- Layout helpers ---------- */
+/* ---------- Tone: each section declares whether it sits in the dark or the light ---------- */
 
-.safe-pad {
-  padding-top: max(4.75rem, calc(env(safe-area-inset-top) + 4rem));
-  padding-bottom: max(2.5rem, calc(env(safe-area-inset-bottom) + 1.75rem));
-  padding-left: max(1.5rem, env(safe-area-inset-left));
-  padding-right: max(1.5rem, env(safe-area-inset-right));
+.tone-dark {
+  color: #fbf3ea;
+  --accent: #f3c7b5;
+  --muted: rgba(251, 243, 234, 0.7);
+  --faint: rgba(251, 243, 234, 0.42);
+  --hair: rgba(251, 243, 234, 0.2);
+  --card: rgba(255, 255, 255, 0.045);
+  --card-border: rgba(251, 243, 234, 0.16);
 }
 
-.scroll-soft {
-  overflow-y: auto;
-  overflow-x: hidden;
-  overscroll-behavior: contain;
-  scroll-behavior: smooth;
-  -webkit-overflow-scrolling: touch;
-  scrollbar-width: none;
-}
-.scroll-soft::-webkit-scrollbar {
-  display: none;
+.tone-light {
+  color: #2a0f3d;
+  --accent: #a8472c;
+  --muted: rgba(42, 15, 61, 0.74);
+  --faint: rgba(42, 15, 61, 0.5);
+  --hair: rgba(42, 15, 61, 0.2);
+  --card: rgba(255, 255, 255, 0.5);
+  --card-border: rgba(42, 15, 61, 0.12);
 }
 
-/* ---------- Gold foil typography ---------- */
+.accent {
+  color: var(--accent);
+}
+.muted {
+  color: var(--muted);
+}
+.faint {
+  color: var(--faint);
+}
+.hair {
+  background-color: var(--hair);
+}
+.hair-border {
+  border-color: var(--hair);
+}
 
-.gold-foil {
+/* ---------- Type ---------- */
+
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.9em;
+  font-family: var(--font-sans);
+  font-size: 0.66rem;
+  font-weight: 500;
+  letter-spacing: 0.34em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.eyebrow::before {
+  content: "";
+  width: 2.2em;
+  height: 1px;
+  background: currentColor;
+  opacity: 0.7;
+}
+
+.display {
+  font-family: var(--font-display);
+  font-weight: 400;
+  letter-spacing: -0.015em;
+  line-height: 1.04;
+}
+
+/* A word hidden below its own baseline, waiting to rise. */
+.word-mask {
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: bottom;
+  padding: 0.1em 0.08em 0.2em;
+  margin: -0.1em -0.08em -0.2em;
+}
+
+.name-light {
   background-image: linear-gradient(
-    100deg,
-    #a8854c 0%,
-    #e6c88f 22%,
-    #d4af72 42%,
-    #fff1cf 56%,
-    #d4af72 70%,
-    #a8854c 100%
+    105deg,
+    #fbf3ea 0%,
+    #f3c7b5 30%,
+    #fffaf3 48%,
+    #e7b7c9 66%,
+    #c9b6f7 100%
   );
-  background-size: 240% 100%;
+  background-size: 220% 100%;
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
   color: transparent;
-  animation: foil 9s ease-in-out infinite;
+  animation: light-pass 11s ease-in-out infinite;
 }
-
-@keyframes foil {
+@keyframes light-pass {
   0%,
   100% {
-    background-position: 100% 50%;
-  }
-  50% {
     background-position: 0% 50%;
   }
+  50% {
+    background-position: 100% 50%;
+  }
 }
 
-/* ---------- Atmosphere ---------- */
+/* ---------- Her name in Arabic calligraphy, in champagne gold ---------- */
 
-.film-grain {
-  background-image: var(--noise);
-  mix-blend-mode: overlay;
-  opacity: 0.16;
+.gold-name {
+  font-kerning: normal;
 }
 
-.ambient-glow {
-  background: radial-gradient(
-    closest-side,
-    rgba(212, 175, 114, 0.2),
-    rgba(212, 175, 114, 0.07) 45%,
-    transparent 72%
-  );
-  animation: breathe 9s ease-in-out infinite;
+/* points of light on the gold, breathing slowly */
+.gold-spark {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: spark 5.4s ease-in-out infinite;
+}
+@keyframes spark {
+  0%,
+  100% {
+    opacity: 0.12;
+    transform: scale(0.5) rotate(0deg);
+  }
+  50% {
+    opacity: 0.95;
+    transform: scale(1) rotate(45deg);
+  }
+}
+
+/* ---------- Background ---------- */
+
+/* Shown only if WebGL is unavailable: a still version of the same night and morning. */
+.silk-fallback {
+  background:
+    radial-gradient(120% 80% at 70% 20%, #3a1a66 0%, transparent 60%),
+    radial-gradient(100% 70% at 20% 90%, #5a1d5e 0%, transparent 60%), #07050f;
+  transition: background 1.6s ease;
+}
+html.dawn .silk-fallback {
+  background:
+    radial-gradient(120% 80% at 70% 10%, #f1d9f0 0%, transparent 60%),
+    radial-gradient(100% 70% at 20% 100%, #f6b9a6 0%, transparent 62%), #fbf0e5;
+}
+
+/* The veil behind the fixed wordmark: dark at night, pale once it is morning. */
+.veil {
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 6.5rem;
+  z-index: -1;
+  transition: opacity 1.2s ease;
+}
+.veil-night {
+  background: linear-gradient(to bottom, rgba(7, 5, 15, 0.82), rgba(7, 5, 15, 0));
+}
+.veil-day {
+  background: linear-gradient(to bottom, rgba(251, 240, 229, 0.88), rgba(251, 240, 229, 0));
+  opacity: 0;
+}
+html.dawn .veil-night {
+  opacity: 0;
+}
+html.dawn .veil-day {
+  opacity: 1;
+}
+
+.grain {
+  background-image: var(--grain);
+  mix-blend-mode: soft-light;
+  opacity: 0.28;
+}
+
+/* ---------- Controls ---------- */
+
+.btn {
+  position: relative;
+  display: inline-flex;
+  min-height: 54px;
+  align-items: center;
+  justify-content: center;
+  gap: 0.8em;
+  overflow: hidden;
+  border-radius: 999px;
+  border: 1px solid currentColor;
+  padding: 0.9rem 2.1rem;
+  font-family: var(--font-sans);
+  font-size: 0.72rem;
+  font-weight: 500;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  isolation: isolate;
+  transition:
+    color 0.6s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+  -webkit-user-select: none;
+  user-select: none;
+}
+/* A disc of light that fills the button from the centre. */
+.btn::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: currentColor;
+  transform: scale(0.2);
+  opacity: 0;
+  transition:
+    transform 0.7s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.5s ease;
+}
+.btn > span {
+  transition: color 0.5s ease;
+}
+@media (hover: hover) {
+  .btn:hover::before {
+    transform: scale(1);
+    opacity: 1;
+  }
+  .btn:hover > span {
+    color: var(--btn-ink, #07050f);
+  }
+}
+.btn:active {
+  transform: scale(0.97);
+}
+.btn:focus-visible,
+.focus-ring:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 5px;
 }
 
 @keyframes breathe {
   0%,
   100% {
     transform: scale(1);
-    opacity: 0.8;
+    opacity: 0.55;
   }
   50% {
-    transform: scale(1.12);
-    opacity: 1;
+    transform: scale(1.5);
+    opacity: 0;
   }
 }
-
-.vignette {
-  background: radial-gradient(ellipse at center, transparent 45%, rgba(4, 2, 4, 0.72) 100%);
+.breathe {
+  animation: breathe 3.2s ease-out infinite;
 }
 
-@keyframes heartbeat {
+@keyframes drift-down {
+  0% {
+    transform: translateY(-100%);
+  }
+  100% {
+    transform: translateY(100%);
+  }
+}
+.drift-down {
+  animation: drift-down 2.6s cubic-bezier(0.7, 0, 0.2, 1) infinite;
+}
+
+@keyframes slow-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.slow-turn {
+  animation: slow-turn 160s linear infinite;
+}
+
+/* ---------- Music control ---------- */
+
+.eq-bar {
+  height: 3px;
+  transition: height 0.6s ease;
+}
+.eq-live {
+  animation: eq 1.3s ease-in-out infinite;
+}
+@keyframes eq {
   0%,
   100% {
-    transform: scale(1);
-    opacity: 0.35;
+    height: 3px;
   }
-  6% {
-    transform: scale(1.18);
-    opacity: 0.9;
+  35% {
+    height: 14px;
   }
-  16% {
-    transform: scale(1.02);
-    opacity: 0.45;
-  }
-  26% {
-    transform: scale(1.12);
-    opacity: 0.75;
-  }
-  44% {
-    transform: scale(1);
-    opacity: 0.35;
-  }
-}
-.heartbeat {
-  animation: heartbeat 1.05s ease-out infinite;
-}
-
-@keyframes float-soft {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-10px);
-  }
-}
-.float-soft {
-  animation: float-soft 6s ease-in-out infinite;
-}
-
-@keyframes glow-pulse {
-  0%,
-  100% {
-    box-shadow:
-      0 0 0 1px rgba(212, 175, 114, 0.35),
-      0 0 40px rgba(212, 175, 114, 0.12),
-      0 40px 90px -30px rgba(0, 0, 0, 0.9);
-  }
-  50% {
-    box-shadow:
-      0 0 0 1px rgba(212, 175, 114, 0.55),
-      0 0 80px rgba(212, 175, 114, 0.28),
-      0 40px 90px -30px rgba(0, 0, 0, 0.9);
-  }
-}
-.glow-pulse {
-  animation: glow-pulse 5s ease-in-out infinite;
-}
-
-/* ---------- Paper ---------- */
-
-.paper {
-  background-color: #f7f0e6;
-  background-image:
-    var(--paper-noise),
-    radial-gradient(ellipse at 30% 0%, rgba(255, 255, 255, 0.75), transparent 55%),
-    linear-gradient(160deg, #fbf6ee 0%, #f3e9da 60%, #eadcc7 100%);
-  box-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.7) inset,
-    0 0 0 1px rgba(168, 133, 76, 0.28),
-    0 2px 4px rgba(0, 0, 0, 0.25),
-    0 18px 30px -10px rgba(0, 0, 0, 0.55),
-    0 50px 90px -30px rgba(0, 0, 0, 0.8);
-}
-
-.wine-paper {
-  background-color: #35000f;
-  background-image:
-    var(--noise), radial-gradient(ellipse at 50% 0%, #56081f 0%, #35000f 48%, #230009 100%);
-  background-blend-mode: soft-light, normal;
-}
-
-/* ---------- Gold button sheen ---------- */
-
-.btn-sheen::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    105deg,
-    transparent 30%,
-    rgba(255, 244, 214, 0.5) 50%,
-    transparent 70%
-  );
-  transform: translateX(-130%);
-  animation: sheen 5.5s ease-in-out infinite;
-  pointer-events: none;
-}
-@keyframes sheen {
-  0%,
-  55% {
-    transform: translateX(-130%);
-  }
-  85%,
-  100% {
-    transform: translateX(130%);
+  70% {
+    height: 7px;
   }
 }
 
 /* ---------- Volume slider ---------- */
 
-.volume-range {
+.volume {
   -webkit-appearance: none;
   appearance: none;
   height: 28px;
   background: transparent;
+  color: var(--ui);
 }
-.volume-range::-webkit-slider-runnable-track {
-  height: 2px;
-  background: linear-gradient(
-    to right,
-    #d4af72 var(--fill, 70%),
-    rgba(247, 240, 230, 0.25) var(--fill, 70%)
-  );
-  border-radius: 2px;
+.volume::-webkit-slider-runnable-track {
+  height: 1px;
+  background: currentColor;
+  opacity: 0.6;
 }
-.volume-range::-moz-range-track {
-  height: 2px;
-  background: rgba(247, 240, 230, 0.25);
-  border-radius: 2px;
+.volume::-moz-range-track {
+  height: 1px;
+  background: currentColor;
 }
-.volume-range::-moz-range-progress {
-  height: 2px;
-  background: #d4af72;
-}
-.volume-range::-webkit-slider-thumb {
+.volume::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  width: 16px;
-  height: 16px;
+  width: 14px;
+  height: 14px;
   margin-top: -7px;
   border-radius: 50%;
-  background: #d4af72;
-  box-shadow: 0 0 12px rgba(212, 175, 114, 0.7);
+  background: currentColor;
 }
-.volume-range::-moz-range-thumb {
-  width: 16px;
-  height: 16px;
+.volume::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
   border: 0;
   border-radius: 50%;
-  background: #d4af72;
-  box-shadow: 0 0 12px rgba(212, 175, 114, 0.7);
+  background: currentColor;
 }
 
 /* ---------- Reduced motion ---------- */
 
 @media (prefers-reduced-motion: reduce) {
-  .gold-foil,
-  .ambient-glow,
-  .heartbeat,
-  .float-soft,
-  .glow-pulse,
-  .btn-sheen::after {
-    animation: none !important;
-  }
-  .scroll-soft {
+  html {
     scroll-behavior: auto;
+  }
+  .name-light,
+  .gold-spark,
+  .eq-live,
+  .breathe,
+  .drift-down,
+  .slow-turn {
+    animation: none !important;
   }
 }

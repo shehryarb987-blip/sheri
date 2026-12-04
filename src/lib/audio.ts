@@ -1,11 +1,17 @@
 /**
- * Original generative piano score, synthesised live with the Web Audio API.
- * Nothing is downloaded and nothing is licensed — the music is composed below
- * (an eight-bar piece in D-flat major) and performed by the browser, so it
- * loops forever without a seam and never restarts between chapters.
+ * "NIGHT TO MORNING" — an original score, composed below and performed live by
+ * the browser (Web Audio API). There is no audio file: nothing to download,
+ * nothing to license, and it loops forever without a seam.
+ *
+ * The piece is eight bars in D-flat major. What makes it a journey is the
+ * orchestration, which follows the scroll position (`setJourney`, 0 → 1):
+ *
+ *   midnight   solo felt piano, left hand only
+ *   dusk       the melody enters; a soft ambient pad breathes underneath
+ *   deep rose  a string section joins, holding the harmony
+ *   sunrise    low strings fill out the bass
+ *   morning    violins carry the melody above everything, piano in octaves
  */
-
-type Intensity = 0 | 1 | 2;
 
 interface Bar {
   bass: number;
@@ -13,39 +19,52 @@ interface Bar {
   arp: number[];
   /** Melody as [eighth-note position, MIDI note, length in eighths]. */
   melody: Array<[number, number, number]>;
+  /** The harmony held by the pad and the strings. */
+  chord: number[];
+  /** The long note the violins sing over the bar. */
+  top: number;
 }
 
 const SCORE: Bar[] = [
-  { bass: 37, arp: [49, 56, 61, 65, 68, 65, 61, 56], melody: [[0, 77, 3], [3, 75, 1], [4, 73, 4]] },
-  { bass: 36, arp: [48, 56, 60, 63, 68, 63, 60, 56], melody: [[0, 72, 3], [3, 73, 1], [4, 75, 4]] },
-  { bass: 34, arp: [46, 53, 58, 61, 65, 61, 58, 53], melody: [[0, 73, 3], [3, 72, 1], [4, 70, 2], [6, 73, 2]] },
-  { bass: 42, arp: [49, 54, 58, 61, 65, 61, 58, 54], melody: [[0, 77, 6], [6, 75, 2]] },
-  { bass: 41, arp: [49, 56, 61, 65, 68, 65, 61, 56], melody: [[0, 80, 3], [3, 77, 1], [4, 73, 4]] },
-  { bass: 42, arp: [49, 54, 58, 61, 66, 61, 58, 54], melody: [[0, 78, 3], [3, 77, 1], [4, 75, 2], [6, 73, 2]] },
-  { bass: 39, arp: [46, 54, 58, 61, 66, 61, 58, 54], melody: [[0, 75, 4], [4, 78, 2], [6, 77, 2]] },
-  { bass: 44, arp: [51, 56, 61, 63, 68, 63, 60, 56], melody: [[0, 75, 4], [4, 72, 4]] },
+  { bass: 37, arp: [49, 56, 61, 65, 68, 65, 61, 56], melody: [[0, 77, 3], [3, 75, 1], [4, 73, 4]], chord: [56, 61, 65], top: 77 },
+  { bass: 36, arp: [48, 56, 60, 63, 68, 63, 60, 56], melody: [[0, 72, 3], [3, 73, 1], [4, 75, 4]], chord: [56, 60, 63], top: 75 },
+  { bass: 34, arp: [46, 53, 58, 61, 65, 61, 58, 53], melody: [[0, 73, 3], [3, 72, 1], [4, 70, 2], [6, 73, 2]], chord: [53, 58, 61], top: 73 },
+  { bass: 42, arp: [49, 54, 58, 61, 65, 61, 58, 54], melody: [[0, 77, 6], [6, 75, 2]], chord: [54, 58, 65], top: 77 },
+  { bass: 41, arp: [49, 56, 61, 65, 68, 65, 61, 56], melody: [[0, 80, 3], [3, 77, 1], [4, 73, 4]], chord: [56, 61, 65], top: 80 },
+  { bass: 42, arp: [49, 54, 58, 61, 66, 61, 58, 54], melody: [[0, 78, 3], [3, 77, 1], [4, 75, 2], [6, 73, 2]], chord: [54, 58, 61], top: 78 },
+  { bass: 39, arp: [46, 54, 58, 61, 66, 61, 58, 54], melody: [[0, 75, 4], [4, 78, 2], [6, 77, 2]], chord: [54, 58, 61], top: 75 },
+  { bass: 44, arp: [51, 56, 61, 63, 68, 63, 60, 56], melody: [[0, 75, 4], [4, 72, 4]], chord: [56, 61, 63], top: 75 },
 ];
 
+const EIGHTH = 0.5; // seconds — a slow 60 beats per minute
+const BAR = EIGHTH * 8;
+
+const FADE_IN = 5; // first entrance
+const FADE_RESUME = 1.8;
+const FADE_OUT = 1.4;
+
 const midiToHz = (m: number) => 440 * Math.pow(2, (m - 69) / 12);
+const ramp = (p: number, from: number, to: number) => Math.min(1, Math.max(0, (p - from) / (to - from)));
 
 type AudioContextCtor = typeof AudioContext;
+type Layer = "pad" | "strings" | "low" | "violins";
 
 class AudioEngine {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
-  private musicBus: GainNode | null = null;
-  private fxBus: GainNode | null = null;
+  private piano: GainNode | null = null;
+  private fx: GainNode | null = null;
+  private layers: Record<Layer, GainNode> | null = null;
+  private vibrato: GainNode | null = null;
 
   private timer: number | null = null;
+  private pauseTimer: number | null = null;
   private nextTime = 0;
   private stepIndex = 0;
 
-  private heartTimer: number | null = null;
-  private nextBeat = 0;
-
-  private volume = 0.75;
-  private muted = false;
-  private intensity: Intensity = 0;
+  private volume = 0.55;
+  private playing = false;
+  private journey = 0;
 
   get started() {
     return this.ctx !== null;
@@ -54,7 +73,7 @@ class AudioEngine {
   /** Must be called from inside a user gesture (tap / click / key press). */
   start() {
     if (this.ctx) {
-      void this.ctx.resume();
+      this.setPlaying(true);
       return;
     }
     const w = window as unknown as { webkitAudioContext?: AudioContextCtor };
@@ -72,39 +91,63 @@ class AudioEngine {
     const ctx = new Ctor();
     this.ctx = ctx;
 
-    const compressor = ctx.createDynamicsCompressor();
-    compressor.threshold.value = -16;
-    compressor.ratio.value = 3;
-    compressor.connect(ctx.destination);
+    const limiter = ctx.createDynamicsCompressor();
+    limiter.threshold.value = -18;
+    limiter.ratio.value = 3;
+    limiter.attack.value = 0.02;
+    limiter.release.value = 0.4;
+    limiter.connect(ctx.destination);
 
     const master = ctx.createGain();
     master.gain.value = 0.0001;
-    master.connect(compressor);
+    master.connect(limiter);
     this.master = master;
 
-    const musicBus = ctx.createGain();
-    musicBus.gain.value = 1;
-    musicBus.connect(master);
-    this.musicBus = musicBus;
-
-    const reverb = ctx.createConvolver();
-    reverb.buffer = this.impulse(ctx, 3.2);
+    // A long, dark hall: the "cinematic" in the sound comes mostly from this.
+    const hall = ctx.createConvolver();
+    hall.buffer = this.impulse(ctx, 4.2);
+    const hallTone = ctx.createBiquadFilter();
+    hallTone.type = "lowpass";
+    hallTone.frequency.value = 5200;
     const wet = ctx.createGain();
-    wet.gain.value = 0.42;
-    musicBus.connect(reverb);
-    reverb.connect(wet);
+    wet.gain.value = 0.5;
+    hall.connect(hallTone);
+    hallTone.connect(wet);
     wet.connect(master);
 
-    const fxBus = ctx.createGain();
-    fxBus.gain.value = 1;
-    fxBus.connect(master);
-    fxBus.connect(reverb);
-    this.fxBus = fxBus;
+    const bus = (level: number, send: number) => {
+      const g = ctx.createGain();
+      g.gain.value = level;
+      g.connect(master);
+      const s = ctx.createGain();
+      s.gain.value = send;
+      g.connect(s);
+      s.connect(hall);
+      return g;
+    };
 
-    // Smooth fade-in.
+    this.piano = bus(1, 0.9);
+    this.fx = bus(0.9, 1);
+    this.layers = {
+      pad: bus(0, 1),
+      strings: bus(0, 1),
+      low: bus(0, 0.6),
+      violins: bus(0, 1),
+    };
+
+    // One slow vibrato shared by every string player.
+    const lfo = ctx.createOscillator();
+    lfo.frequency.value = 5.1;
+    const depth = ctx.createGain();
+    depth.gain.value = 6; // cents
+    lfo.connect(depth);
+    lfo.start();
+    this.vibrato = depth;
+
+    this.playing = true;
     const now = ctx.currentTime;
     master.gain.setValueAtTime(0.0001, now);
-    master.gain.exponentialRampToValueAtTime(this.targetGain(), now + 4.5);
+    master.gain.exponentialRampToValueAtTime(this.level(), now + FADE_IN);
 
     this.nextTime = now + 0.35;
     this.stepIndex = 0;
@@ -115,89 +158,139 @@ class AudioEngine {
   }
 
   private onVisibility = () => {
-    if (!this.ctx) return;
+    if (!this.ctx || !this.playing) return;
     if (document.hidden) void this.ctx.suspend();
     else void this.ctx.resume();
   };
 
-  private targetGain() {
-    return this.muted ? 0.0001 : Math.max(0.0001, this.volume * 0.9);
-  }
-
-  private applyGain() {
-    if (!this.ctx || !this.master) return;
-    const now = this.ctx.currentTime;
-    this.master.gain.cancelScheduledValues(now);
-    this.master.gain.setTargetAtTime(this.targetGain(), now, 0.12);
+  /** Deliberately modest: this is music to read by, not to listen over. */
+  private level() {
+    return Math.max(0.0001, this.volume * 0.62);
   }
 
   setVolume(v: number) {
     this.volume = Math.min(1, Math.max(0, v));
-    this.applyGain();
+    if (!this.ctx || !this.master || !this.playing) return;
+    const now = this.ctx.currentTime;
+    this.master.gain.cancelScheduledValues(now);
+    this.master.gain.setTargetAtTime(this.level(), now, 0.12);
   }
 
-  setMuted(m: boolean) {
-    this.muted = m;
-    this.applyGain();
+  /** Play or pause, always through a fade — the music never cuts in or out. */
+  setPlaying(play: boolean) {
+    const ctx = this.ctx;
+    const master = this.master;
+    if (!ctx || !master || play === this.playing) return;
+    this.playing = play;
+    if (this.pauseTimer !== null) {
+      window.clearTimeout(this.pauseTimer);
+      this.pauseTimer = null;
+    }
+
+    if (play) {
+      void ctx.resume();
+      const now = ctx.currentTime;
+      master.gain.cancelScheduledValues(now);
+      master.gain.setValueAtTime(Math.max(0.0001, master.gain.value), now);
+      master.gain.exponentialRampToValueAtTime(this.level(), now + FADE_RESUME);
+    } else {
+      const now = ctx.currentTime;
+      master.gain.cancelScheduledValues(now);
+      master.gain.setValueAtTime(Math.max(0.0001, master.gain.value), now);
+      master.gain.exponentialRampToValueAtTime(0.0001, now + FADE_OUT);
+      // Once it is silent, stop the clock so the piece resumes where it left off.
+      this.pauseTimer = window.setTimeout(() => {
+        if (!this.playing) void ctx.suspend();
+      }, FADE_OUT * 1000 + 80);
+    }
   }
 
-  /** 0 = accompaniment only, 1 = with melody, 2 = full emotional peak. */
-  setIntensity(i: Intensity) {
-    this.intensity = i;
+  /** Where the story is, 0 (midnight) → 1 (morning). Drives the orchestration. */
+  setJourney(p: number) {
+    this.journey = Math.min(1, Math.max(0, p));
   }
 
-  /** Lower the music under another sound (1 = normal level). */
-  setDuck(level: number) {
-    if (!this.ctx || !this.musicBus) return;
-    this.musicBus.gain.setTargetAtTime(level, this.ctx.currentTime, 0.6);
-  }
+  // ------------------------------------------------------------------ score
 
-  // ---------------------------------------------------------------- music
+  private mix() {
+    const p = this.journey;
+    return {
+      melody: ramp(p, 0.06, 0.2),
+      pad: ramp(p, 0.04, 0.3),
+      strings: ramp(p, 0.3, 0.6),
+      low: ramp(p, 0.44, 0.72),
+      violins: ramp(p, 0.64, 0.92),
+      bloom: ramp(p, 0.85, 1),
+    };
+  }
 
   private schedule() {
     const ctx = this.ctx;
-    if (!ctx || ctx.state !== "running") return;
+    if (!ctx || !this.layers || ctx.state !== "running") return;
     if (this.nextTime < ctx.currentTime) this.nextTime = ctx.currentTime + 0.1;
 
+    // Layers swell slowly, like a section of players entering, never like a switch.
+    const mix = this.mix();
+    const now = ctx.currentTime;
+    this.layers.pad.gain.setTargetAtTime(mix.pad, now, 1.6);
+    this.layers.strings.gain.setTargetAtTime(mix.strings, now, 1.8);
+    this.layers.low.gain.setTargetAtTime(mix.low, now, 1.8);
+    this.layers.violins.gain.setTargetAtTime(mix.violins, now, 2);
+
     while (this.nextTime < ctx.currentTime + 0.45) {
-      this.playStep(this.stepIndex, this.nextTime);
-      const bpm = this.intensity === 2 ? 68 : 60;
-      this.nextTime += 60 / bpm / 2;
+      this.playStep(this.stepIndex, this.nextTime, mix);
+      this.nextTime += EIGHTH;
       this.stepIndex = (this.stepIndex + 1) % (SCORE.length * 8);
     }
   }
 
-  private playStep(step: number, time: number) {
+  private playStep(step: number, time: number, mix: ReturnType<AudioEngine["mix"]>) {
+    const layers = this.layers;
+    if (!layers) return;
     const bar = SCORE[Math.floor(step / 8)];
     const pos = step % 8;
-    const peak = this.intensity === 2;
-    const human = () => (Math.random() - 0.5) * 0.018;
-    const eighth = 60 / (peak ? 68 : 60) / 2;
+    const human = () => (Math.random() - 0.5) * 0.02;
 
     if (pos === 0) {
-      this.note(bar.bass, time + human(), peak ? 0.34 : 0.24, eighth * 8);
-      if (peak) this.note(bar.bass - 12, time + human(), 0.22, eighth * 8);
+      this.note(bar.bass, time + human(), 0.22 + mix.bloom * 0.08, BAR);
+
+      // The held harmony, re-bowed every bar with a long overlap so chords melt into each other.
+      if (mix.pad > 0.02) {
+        for (const m of bar.chord) this.sustain(m, time, 0.05, "pad", layers.pad);
+        this.sustain(bar.chord[bar.chord.length - 1] + 12, time, 0.022, "pad", layers.pad);
+      }
+      if (mix.strings > 0.02) {
+        for (const m of bar.chord) this.sustain(m, time, 0.034, "string", layers.strings);
+      }
+      if (mix.low > 0.02) {
+        this.sustain(bar.bass, time, 0.07, "string", layers.low);
+        this.sustain(bar.bass + 12, time, 0.04, "string", layers.low);
+      }
+      if (mix.violins > 0.02) {
+        this.sustain(bar.top, time, 0.03, "string", layers.violins);
+        this.sustain(bar.top + 12, time, 0.012, "string", layers.violins);
+      }
     }
 
     const accent = pos === 0 || pos === 4 ? 1 : 0.78;
-    const arpVel = (peak ? 0.2 : 0.14) * accent * (0.9 + Math.random() * 0.2);
-    this.note(bar.arp[pos], time + human(), arpVel, eighth * 2);
-    if (peak && pos % 2 === 0) {
-      this.note(bar.arp[pos] + 12, time + eighth * 0.5 + human(), arpVel * 0.55, eighth * 2);
+    const arpVel = (0.13 + mix.bloom * 0.05) * accent * (0.9 + Math.random() * 0.2);
+    this.note(bar.arp[pos], time + human(), arpVel, EIGHTH * 2);
+    if (mix.bloom > 0.5 && pos % 2 === 0) {
+      this.note(bar.arp[pos] + 12, time + EIGHTH * 0.5 + human(), arpVel * 0.5, EIGHTH * 2);
     }
 
-    if (this.intensity >= 1) {
+    if (mix.melody > 0.02) {
       for (const [at, midi, len] of bar.melody) {
         if (at !== pos) continue;
-        const vel = (peak ? 0.34 : 0.24) * (0.92 + Math.random() * 0.16);
-        this.note(midi, time + 0.012 + human(), vel, eighth * len);
-        if (peak) this.note(midi + 12, time + 0.02 + human(), vel * 0.5, eighth * len);
+        const vel = (0.22 + mix.bloom * 0.08) * mix.melody * (0.92 + Math.random() * 0.16);
+        this.note(midi, time + 0.012 + human(), vel, EIGHTH * len);
+        if (mix.bloom > 0.5) this.note(midi + 12, time + 0.02 + human(), vel * 0.45, EIGHTH * len);
       }
     }
   }
 
   /** A soft felt-piano voice built from a few decaying partials. */
-  private note(midi: number, time: number, velocity: number, hold: number, bus = this.musicBus) {
+  private note(midi: number, time: number, velocity: number, hold: number, bus = this.piano) {
     const ctx = this.ctx;
     if (!ctx || !bus) return;
     const t = Math.max(time, ctx.currentTime + 0.005);
@@ -206,14 +299,14 @@ class AudioEngine {
 
     const amp = ctx.createGain();
     amp.gain.setValueAtTime(0.0001, t);
-    amp.gain.linearRampToValueAtTime(velocity, t + 0.008);
+    amp.gain.linearRampToValueAtTime(velocity, t + 0.01);
     amp.gain.exponentialRampToValueAtTime(Math.max(0.0002, velocity * 0.4), t + 0.28);
     amp.gain.exponentialRampToValueAtTime(0.0001, t + decay);
 
     const tone = ctx.createBiquadFilter();
     tone.type = "lowpass";
     tone.Q.value = 0.4;
-    tone.frequency.setValueAtTime(Math.min(9000, 1400 + velocity * 9000), t);
+    tone.frequency.setValueAtTime(Math.min(8000, 1200 + velocity * 8000), t);
     tone.frequency.exponentialRampToValueAtTime(Math.max(420, f * 1.6), t + 1.3);
 
     amp.connect(tone);
@@ -239,6 +332,64 @@ class AudioEngine {
     }
   }
 
+  /**
+   * A held, slowly swelling voice lasting one bar and overlapping the next.
+   * "pad" is pure and airy; "string" is a pair of detuned bowed tones with vibrato.
+   */
+  private sustain(midi: number, time: number, level: number, kind: "pad" | "string", bus: GainNode) {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const t = Math.max(time, ctx.currentTime + 0.005);
+    const f = midiToHz(midi);
+    const attack = kind === "pad" ? 1.7 : 1.2;
+    const release = 2.1;
+    const end = t + BAR + release;
+
+    const amp = ctx.createGain();
+    amp.gain.setValueAtTime(0.0001, t);
+    amp.gain.linearRampToValueAtTime(level, t + attack);
+    amp.gain.setValueAtTime(level, t + BAR);
+    amp.gain.linearRampToValueAtTime(0.0001, end);
+
+    const tone = ctx.createBiquadFilter();
+    tone.type = "lowpass";
+    tone.Q.value = 0.5;
+    if (kind === "pad") {
+      tone.frequency.value = Math.min(2400, f * 3);
+    } else {
+      // The bow "opens" through the note, the way a real section swells.
+      tone.frequency.setValueAtTime(Math.min(1500, f * 2), t);
+      tone.frequency.linearRampToValueAtTime(Math.min(3400, f * 4.5), t + BAR * 0.6);
+      tone.frequency.linearRampToValueAtTime(Math.min(1500, f * 2), end);
+    }
+    amp.connect(bus);
+    tone.connect(amp);
+
+    const voices: Array<[OscillatorType, number, number]> =
+      kind === "pad"
+        ? [
+            ["sine", 0, 0.6],
+            ["triangle", 7, 0.4],
+          ]
+        : [
+            ["sawtooth", -9, 0.5],
+            ["sawtooth", 8, 0.5],
+          ];
+    for (const [type, detune, gain] of voices) {
+      const osc = ctx.createOscillator();
+      osc.type = type;
+      osc.frequency.value = f;
+      osc.detune.value = detune;
+      if (kind === "string" && this.vibrato) this.vibrato.connect(osc.detune);
+      const g = ctx.createGain();
+      g.gain.value = gain;
+      osc.connect(g);
+      g.connect(tone);
+      osc.start(t);
+      osc.stop(end + 0.1);
+    }
+  }
+
   private impulse(ctx: AudioContext, seconds: number) {
     const length = Math.floor(ctx.sampleRate * seconds);
     const buffer = ctx.createBuffer(2, length, ctx.sampleRate);
@@ -246,95 +397,27 @@ class AudioEngine {
       const data = buffer.getChannelData(ch);
       for (let i = 0; i < length; i++) {
         const k = i / length;
-        data[i] = (Math.random() * 2 - 1) * Math.pow(1 - k, 2.6);
+        data[i] = (Math.random() * 2 - 1) * Math.pow(1 - k, 2.4);
       }
     }
     return buffer;
   }
 
-  // ---------------------------------------------------------------- effects
+  // ---------------------------------------------------------------- moments
 
-  startHeartbeat() {
-    if (!this.ctx || this.heartTimer !== null) return;
-    this.nextBeat = this.ctx.currentTime + 0.2;
-    this.heartTimer = window.setInterval(() => {
-      const ctx = this.ctx;
-      if (!ctx || ctx.state !== "running") return;
-      if (this.nextBeat < ctx.currentTime) this.nextBeat = ctx.currentTime + 0.1;
-      while (this.nextBeat < ctx.currentTime + 0.4) {
-        this.thump(this.nextBeat, 0.9);
-        this.thump(this.nextBeat + 0.27, 0.6);
-        this.nextBeat += 1.05;
-      }
-    }, 100);
-  }
-
-  stopHeartbeat() {
-    if (this.heartTimer !== null) window.clearInterval(this.heartTimer);
-    this.heartTimer = null;
-  }
-
-  private thump(time: number, strength: number) {
-    const ctx = this.ctx;
-    if (!ctx || !this.master) return;
-    // Two layers: a deep body, plus a higher knock that small phone speakers can reproduce.
-    const layers: Array<[number, number, number, OscillatorType]> = [
-      [72, 40, 0.9, "sine"],
-      [165, 85, 0.45, "triangle"],
-    ];
-    for (const [from, to, level, type] of layers) {
-      const osc = ctx.createOscillator();
-      osc.type = type;
-      osc.frequency.setValueAtTime(from, time);
-      osc.frequency.exponentialRampToValueAtTime(to, time + 0.14);
-      const g = ctx.createGain();
-      g.gain.setValueAtTime(0.0001, time);
-      g.gain.linearRampToValueAtTime(strength * level, time + 0.012);
-      g.gain.exponentialRampToValueAtTime(0.0001, time + 0.26);
-      osc.connect(g);
-      g.connect(this.master);
-      osc.start(time);
-      osc.stop(time + 0.3);
-    }
-  }
-
-  /** A rising sparkle of high notes — used for the big reveals. */
+  /** A rising sparkle of high notes — for the reveals. */
   shimmer() {
-    if (!this.ctx) return;
+    if (!this.ctx || !this.playing) return;
     const now = this.ctx.currentTime + 0.02;
     [73, 77, 80, 85, 89, 92].forEach((m, i) => {
-      this.note(m, now + i * 0.085, 0.16, 1.2, this.fxBus);
+      this.note(m, now + i * 0.09, 0.12, 1.2, this.fx);
     });
   }
 
   /** A single soft bell tone. */
   chime(midi = 80) {
-    if (!this.ctx) return;
-    this.note(midi, this.ctx.currentTime + 0.01, 0.18, 1.5, this.fxBus);
-  }
-
-  /** The crack of a wax seal. */
-  crack() {
-    const ctx = this.ctx;
-    if (!ctx || !this.fxBus) return;
-    const length = Math.floor(ctx.sampleRate * 0.12);
-    const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
-    const data = buffer.getChannelData(0);
-    for (let i = 0; i < length; i++) {
-      data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / length, 6);
-    }
-    const src = ctx.createBufferSource();
-    src.buffer = buffer;
-    const filter = ctx.createBiquadFilter();
-    filter.type = "bandpass";
-    filter.frequency.value = 1900;
-    filter.Q.value = 0.8;
-    const g = ctx.createGain();
-    g.gain.value = 0.5;
-    src.connect(filter);
-    filter.connect(g);
-    g.connect(this.fxBus);
-    src.start();
+    if (!this.ctx || !this.playing) return;
+    this.note(midi, this.ctx.currentTime + 0.01, 0.14, 1.5, this.fx);
   }
 }
 
